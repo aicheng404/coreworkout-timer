@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>体能训练倒计时</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --work: #f97316;
+      --work-glow: rgba(249, 115, 22, 0.25);
+      --rest: #38bdf8;
+      --rest-glow: rgba(56, 189, 248, 0.25);
+      --done: #22c55e;
+      --done-glow: rgba(34, 197, 94, 0.25);
+      --accent: var(--work);
+      --accent-glow: var(--work-glow);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0%, var(--bg) 65%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      user-select: none;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 460px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--card-border);
+      border-radius: 28px;
+      padding: 24px 20px 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(12px);
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .title-group h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .title-group p {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .icon-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid var(--card-border);
+      background: rgba(15, 23, 42, 0.6);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(51, 65, 85, 0.8);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .icon-btn.muted {
+      color: var(--muted);
+      border-color: rgba(148, 163, 184, 0.25);
+    }
+
+    .phase-bar {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .phase-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      box-shadow: 0 0 20px var(--accent-glow);
+      transition: all 0.25s ease;
+    }
+
+    .phase-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .running .phase-dot {
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+
+    .ring-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 280px;
+      aspect-ratio: 1 / 1;
+      margin: 0 auto 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ring-wrap svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+
+    .ring-bg {
+      fill: none;
+      stroke: rgba(148, 163, 184, 0.14);
+      stroke-width: 14;
+    }
+
+    .ring-progress {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 14;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.15s linear, stroke 0.25s ease;
+      filter: drop-shadow(0 0 10px var(--accent-glow));
+    }
+
+    .time-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .time-display {
+      font-size: clamp(3rem, 11vw, 4rem);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+      line-height: 1;
+    }
+
+    .set-label {
+      margin-top: 8px;
+      font-size: 0.95rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .next-label {
+      margin-top: 4px;
+      font-size: 0.78rem;
+      color: rgba(148, 163, 184, 0.8);
+    }
+
+    .sets-track {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .set-pill {
+      min-width: 34px;
+      height: 30px;
+      padding: 0 8px;
+      border-radius: 10px;
+      border: 1px solid var(--card-border);
+      background: rgba(15, 23, 42, 0.55);
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+    }
+
+    .set-pill.done {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: rgba(34, 197, 94, 0.5);
+      color: #86efac;
+    }
+
+    .set-pill.active-work {
+      background: rgba(249, 115, 22, 0.18);
+      border-color: var(--work);
+      color: #fdba74;
+      box-shadow: 0 0 12px var(--work-glow);
+    }
+
+    .set-pill.active-rest {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--rest);
+      color: #7dd3fc;
+      box-shadow: 0 0 12px var(--rest-glow);
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .stat-box {
+      background: rgba(15, 23, 42, 0.5);
+      border: 1px solid rgba(51, 65, 85, 0.7);
+      border-radius: 14px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+
+    .stat-box .label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+
+    .stat-box .value {
+      font-size: 1.05rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1.6fr 1fr;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn {
+      height: 50px;
+      border-radius: 16px;
+      border: 1px solid var(--card-border);
+      background: rgba(15, 23, 42, 0.7);
+      color: var(--text);
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.2s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: rgba(51, 65, 85, 0.85);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: transparent;
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 1rem;
+      box-shadow: 0 8px 24px var(--accent-glow);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.08);
+      background: var(--accent);
+    }
+
+    .settings-panel {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(51, 65, 85, 0.8);
+      display: none;
+    }
+
+    .settings-panel.open {
+      display: block;
+    }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--card-border);
+      background: rgba(15, 23, 42, 0.8);
+      color: var(--text);
+      font-size: 0.92rem;
+      font-weight: 600;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .field input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .settings-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .btn-sm {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+    }
+
+    .hint {
+      margin-top: 14px;
+      text-align: center;
+      font-size: 0.74rem;
+      color: rgba(148, 163, 184, 0.7);
+    }
+  </style>
+</head>
+<body>
+  <main class="app" id="app">
+    <header class="header">
+      <div class="title-group">
+        <h1>体能训练倒计时</h1>
+        <p id="plan-summary">6 组 · 每组 2分30秒 · 组间休息 20秒</p>
+      </div>
+      <div class="icon-actions">
+        <button class="icon-btn" id="btn-sound" type="button" title="声音开关" aria-label="声音开关">
+          <svg id="icon-sound-on" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="icon-sound-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+        <button class="icon-btn" id="btn-settings" type="button" title="调整参数" aria-label="调整参数">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="phase-bar">
+      <div class="phase-badge" id="phase-badge">
+        <span class="phase-dot"></span>
+        <span id="phase-text">准备开始</span>
+      </div>
+    </div>
+
+    <div class="ring-wrap">
+      <svg viewBox="0 0 220 220" aria-hidden="true">
+        <circle class="ring-bg" cx="110" cy="110" r="94"></circle>
+        <circle class="ring-progress" id="ring-progress" cx="110" cy="110" r="94"></circle>
+      </svg>
+      <div class="time-center">
+        <div class="time-display" id="time-display">02:30</div>
+        <div class="set-label" id="set-label">第 1 / 6 组</div>
+        <div class="next-label" id="next-label">下一阶段：休息 20 秒</div>
+      </div>
+    </div>
+
+    <div class="sets-track" id="sets-track" aria-label="组数进度"></div>
+
+    <div class="stats-row">
+      <div class="stat-box">
+        <div class="label">已用时间</div>
+        <div class="value" id="elapsed-display">00:00</div>
+      </div>
+      <div class="stat-box">
+        <div class="label">总计剩余</div>
+        <div class="value" id="total-remaining-display">16:40</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn" id="btn-reset" type="button">重置</button>
+      <button class="btn btn-primary" id="btn-toggle" type="button">开始</button>
+      <button class="btn" id="btn-skip" type="button">跳过</button>
+    </div>
+
+    <section class="settings-panel" id="settings-panel" aria-label="自定义设置">
+      <div class="settings-grid">
+        <div class="field">
+          <label for="input-sets">组数</label>
+          <input id="input-sets" type="number" min="1" max="30" value="6" />
+        </div>
+        <div class="field">
+          <label for="input-work">每组(秒)</label>
+          <input id="input-work" type="number" min="5" max="3600" value="150" />
+        </div>
+        <div class="field">
+          <label for="input-rest">休息(秒)</label>
+          <input id="input-rest" type="number" min="0" max="600" value="20" />
+        </div>
+      </div>
+      <div class="settings-actions">
+        <button class="btn btn-sm" id="btn-cancel-settings" type="button">取消</button>
+        <button class="btn btn-sm btn-primary" id="btn-apply-settings" type="button">应用并重置</button>
+      </div>
+    </section>
+
+    <p class="hint">快捷键：空格 开始/暂停 · R 重置 · S 跳过</p>
+  </main>
+
+  <script>
+    (function () {
+      const RADIUS = 94;
+      const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+
+      const config = {
+        totalSets: 6,
+        workSeconds: 150,
+        restSeconds: 20
+      };
+
+      let state = {
+        currentSet: 1,
+        phase: 'work', // 'work' | 'rest' | 'done'
+        remaining: config.workSeconds,
+        elapsed: 0,
+        running: false,
+        started: false,
+        soundOn: true
+      };
+
+      let timerId = null;
+      let lastTick = 0;
+      let lastWholeSecond = config.workSeconds;
+      let audioCtx = null;
+
+      const appEl = document.getElementById('app');
+      const planSummaryEl = document.getElementById('plan-summary');
+      const phaseTextEl = document.getElementById('phase-text');
+      const ringProgressEl = document.getElementById('ring-progress');
+      const timeDisplayEl = document.getElementById('time-display');
+      const setLabelEl = document.getElementById('set-label');
+      const nextLabelEl = document.getElementById('next-label');
+      const setsTrackEl = document.getElementById('sets-track');
+      const elapsedDisplayEl = document.getElementById('elapsed-display');
+      const totalRemainingDisplayEl = document.getElementById('total-remaining-display');
+      const btnToggle = document.getElementById('btn-toggle');
+      const btnReset = document.getElementById('btn-reset');
+      const btnSkip = document.getElementById('btn-skip');
+      const btnSound = document.getElementById('btn-sound');
+      const iconSoundOn = document.getElementById('icon-sound-on');
+      const iconSoundOff = document.getElementById('icon-sound-off');
+      const btnSettings = document.getElementById('btn-settings');
+      const settingsPanel = document.getElementById('settings-panel');
+      const inputSets = document.getElementById('input-sets');
+      const inputWork = document.getElementById('input-work');
+      const inputRest = document.getElementById('input-rest');
+      const btnCancelSettings = document.getElementById('btn-cancel-settings');
+      const btnApplySettings = document.getElementById('btn-apply-settings');
+
+      ringProgressEl.style.strokeDasharray = String(CIRCUMFERENCE);
+
+      function ensureAudio() {
+        if (!state.soundOn) return null;
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(function () {});
+        }
+        return audioCtx;
+      }
+
+      function playTone(freq, duration, type, startOffset, volume) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime + (startOffset || 0);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(volume || 0.22, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      function playBeepCountdown() {
+        playTone(660, 0.12, 'triangle', 0, 0.18);
+      }
+
+      function playStartWork() {
+        playTone(880, 0.18, 'sine', 0, 0.24);
+        playTone(1174.66, 0.28, 'sine', 0.15, 0.26);
+      }
+
+      function playStartRest() {
+        playTone(523.25, 0.2, 'sine', 0, 0.22);
+        playTone(392.0, 0.3, 'sine', 0.16, 0.2);
+      }
+
+      function playFinish() {
+        playTone(523.25, 0.2, 'sine', 0, 0.22);
+        playTone(659.25, 0.2, 'sine', 0.18, 0.22);
+        playTone(783.99, 0.22, 'sine', 0.36, 0.24);
+        playTone(1046.5, 0.55, 'sine', 0.54, 0.26);
+      }
+
+      function formatTime(sec) {
+        const clamped = Math.max(0, Math.ceil(sec));
+        const m = Math.floor(clamped / 60);
+        const s = clamped % 60;
+        return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+      }
+
+      function formatChineseDuration(sec) {
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        if (m > 0 && s > 0) return m + '分' + s + '秒';
+        if (m > 0) return m + '分钟';
+        return s + '秒';
+      }
+
+      function getPhaseDuration() {
+        if (state.phase === 'work') return config.workSeconds;
+        if (state.phase === 'rest') return config.restSeconds;
+        return 1;
+      }
+
+      function getTotalDuration() {
+        return config.totalSets * config.workSeconds + Math.max(0, config.totalSets - 1) * config.restSeconds;
+      }
+
+      function getTotalRemaining() {
+        if (state.phase === 'done') return 0;
+        let rem = Math.max(0, state.remaining);
+        if (state.phase === 'work') {
+          const remainingRestCount = Math.max(0, config.totalSets - state.currentSet);
+          rem += remainingRestCount * config.workSeconds + remainingRestCount * config.restSeconds;
+        } else if (state.phase === 'rest') {
+          const remainingWorkSets = Math.max(0, config.totalSets - state.currentSet);
+          const futureRests = Math.max(0, remainingWorkSets - 1);
+          rem += remainingWorkSets * config.workSeconds + futureRests * config.restSeconds;
+        }
+        return rem;
+      }
+
+      function setTheme(mode) {
+        const root = document.documentElement;
+        if (mode === 'rest') {
+          root.style.setProperty('--accent', 'var(--rest)');
+          root.style.setProperty('--accent-glow', 'var(--rest-glow)');
+        } else if (mode === 'done') {
+          root.style.setProperty('--accent', 'var(--done)');
+          root.style.setProperty('--accent-glow', 'var(--done-glow)');
+        } else {
+          root.style.setProperty('--accent', 'var(--work)');
+          root.style.setProperty('--accent-glow', 'var(--work-glow)');
+        }
+      }
+
+      function renderSetsTrack() {
+        setsTrackEl.innerHTML = '';
+        for (let i = 1; i <= config.totalSets; i++) {
+          const pill = document.createElement('div');
+          pill.className = 'set-pill';
+          pill.textContent = String(i);
+          if (state.phase === 'done' || i < state.currentSet) {
+            pill.classList.add('done');
+          } else if (i === state.currentSet) {
+            if (state.phase === 'work') {
+              pill.classList.add('active-work');
+            } else if (state.phase === 'rest') {
+              pill.classList.add('done');
+            }
+          } else if (state.phase === 'rest' && i === state.currentSet + 1) {
+            pill.classList.add('active-rest');
+          }
+          setsTrackEl.appendChild(pill);
+        }
+      }
+
+      function render() {
+        planSummaryEl.textContent =
+          config.totalSets + ' 组 · 每组 ' + formatChineseDuration(config.workSeconds) +
+          ' · 组间休息 ' + formatChineseDuration(config.restSeconds);
+
+        setTheme(state.phase);
+        appEl.classList.toggle('running', state.running);
+
+        if (state.phase === 'done') {
+          phaseTextEl.textContent = '训练完成';
+          timeDisplayEl.textContent = '00:00';
+          setLabelEl.textContent = '已完成全部 ' + config.totalSets + ' 组';
+          nextLabelEl.textContent = '辛苦了！点击重置可再来一轮';
+          ringProgressEl.style.strokeDashoffset = '0';
+          btnToggle.textContent = '已完成';
+          btnToggle.disabled = true;
+          btnSkip.disabled = true;
+        } else {
+          btnToggle.disabled = false;
+          btnSkip.disabled = false;
+
+          if (!state.started) {
+            phaseTextEl.textContent = '准备开始';
+            btnToggle.textContent = '开始';
+          } else if (!state.running) {
+            phaseTextEl.textContent = state.phase === 'work' ? '训练已暂停' : '休息已暂停';
+            btnToggle.textContent = '继续';
+          } else {
+            phaseTextEl.textContent = state.phase === 'work' ? '训练中' : '组间休息';
+            btnToggle.textContent = '暂停';
+          }
+
+          timeDisplayEl.textContent = formatTime(state.remaining);
+          setLabelEl.textContent = '第 ' + state.currentSet + ' / ' + config.totalSets + ' 组';
+
+          if (state.phase === 'work') {
+            if (state.currentSet < config.totalSets && config.restSeconds > 0) {
+              nextLabelEl.textContent = '下一阶段：休息 ' + formatChineseDuration(config.restSeconds);
+            } else if (state.currentSet < config.totalSets) {
+              nextLabelEl.textContent = '下一阶段：第 ' + (state.currentSet + 1) + ' 组训练';
+            } else {
+              nextLabelEl.textContent = '最后一组，加油！';
+            }
+          } else {
+            nextLabelEl.textContent = '下一阶段：第 ' + (state.currentSet + 1) + ' 组训练';
+          }
+
+          const duration = getPhaseDuration();
+          const progress = Math.max(0, Math.min(1, state.remaining / duration));
+          ringProgressEl.style.strokeDashoffset = String(CIRCUMFERENCE * (1 - progress));
+        }
+
+        elapsedDisplayEl.textContent = formatTime(Math.floor(state.elapsed));
+        totalRemainingDisplayEl.textContent = formatTime(getTotalRemaining());
+        renderSetsTrack();
+      }
+
+      function advancePhase(playSound) {
+        if (state.phase === 'done') return;
+
+        if (state.phase === 'work') {
+          if (state.currentSet >= config.totalSets) {
+            state.phase = 'done';
+            state.remaining = 0;
+            state.running = false;
+            stopLoop();
+            if (playSound) playFinish();
+          } else if (config.restSeconds > 0) {
+            state.phase = 'rest';
+            state.remaining = config.restSeconds;
+            lastWholeSecond = Math.ceil(state.remaining);
+            if (playSound) playStartRest();
+          } else {
+            state.currentSet += 1;
+            state.phase = 'work';
+            state.remaining = config.workSeconds;
+            lastWholeSecond = Math.ceil(state.remaining);
+            if (playSound) playStartWork();
+          }
+        } else if (state.phase === 'rest') {
+          state.currentSet += 1;
+          state.phase = 'work';
+          state.remaining = config.workSeconds;
+          lastWholeSecond = Math.ceil(state.remaining);
+          if (playSound) playStartWork();
+        }
+        render();
+      }
+
+      function stopLoop() {
+        if (timerId !== null) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+      }
+
+      function tick() {
+        if (!state.running) return;
+        const now = performance.now();
+        const dt = (now - lastTick) / 1000;
+        lastTick = now;
+
+        state.remaining -= dt;
+        state.elapsed = Math.min(getTotalDuration(), state.elapsed + dt);
+
+        const whole = Math.ceil(state.remaining);
+        if (whole < lastWholeSecond) {
+          lastWholeSecond = whole;
+          if (whole > 0 && whole <= 3) {
+            playBeepCountdown();
+          }
+        }
+
+        if (state.remaining <= 0) {
+          advancePhase(true);
+        } else {
+          render();
+        }
+      }
+
+      function toggleStartPause() {
+        if (state.phase === 'done') return;
+        ensureAudio();
+        if (!state.running) {
+          const isFirstStart = !state.started;
+          state.started = true;
+          state.running = true;
+          lastTick = performance.now();
+          lastWholeSecond = Math.ceil(state.remaining);
+          if (isFirstStart) {
+            playStartWork();
+          }
+          stopLoop();
+          timerId = setInterval(tick, 100);
+        } else {
+          state.running = false;
+          stopLoop();
+        }
+        render();
+      }
+
+      function resetTimer() {
+        stopLoop();
+        state.currentSet = 1;
+        state.phase = 'work';
+        state.remaining = config.workSeconds;
+        state.elapsed = 0;
+        state.running = false;
+        state.started = false;
+        lastWholeSecond = config.workSeconds;
+        render();
+      }
+
+      function skipPhase() {
+        if (state.phase === 'done') return;
+        ensureAudio();
+        state.elapsed = Math.min(getTotalDuration(), state.elapsed + Math.max(0, state.remaining));
+        state.started = true;
+        advancePhase(state.running);
+        if (state.running) {
+          lastTick = performance.now();
+        }
+      }
+
+      btnToggle.addEventListener('click', toggleStartPause);
+      btnReset.addEventListener('click', resetTimer);
+      btnSkip.addEventListener('click', skipPhase);
+
+      btnSound.addEventListener('click', function () {
+        state.soundOn = !state.soundOn;
+        btnSound.classList.toggle('muted', !state.soundOn);
+        iconSoundOn.style.display = state.soundOn ? '' : 'none';
+        iconSoundOff.style.display = state.soundOn ? 'none' : '';
+        if (state.soundOn) {
+          ensureAudio();
+          playBeepCountdown();
+        }
+      });
+
+      btnSettings.addEventListener('click', function () {
+        const isOpen = settingsPanel.classList.toggle('open');
+        if (isOpen) {
+          inputSets.value = String(config.totalSets);
+          inputWork.value = String(config.workSeconds);
+          inputRest.value = String(config.restSeconds);
+        }
+      });
+
+      btnCancelSettings.addEventListener('click', function () {
+        settingsPanel.classList.remove('open');
+      });
+
+      btnApplySettings.addEventListener('click', function () {
+        const setsVal = Math.max(1, Math.min(30, parseInt(inputSets.value, 10) || 6));
+        const workVal = Math.max(5, Math.min(3600, parseInt(inputWork.value, 10) || 150));
+        const restVal = Math.max(0, Math.min(600, parseInt(inputRest.value, 10) || 0));
+        config.totalSets = setsVal;
+        config.workSeconds = workVal;
+        config.restSeconds = restVal;
+        settingsPanel.classList.remove('open');
+        resetTimer();
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          toggleStartPause();
+        } else if (e.key === 'r' || e.key === 'R') {
+          resetTimer();
+        } else if (e.key === 's' || e.key === 'S') {
+          skipPhase();
+        }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
